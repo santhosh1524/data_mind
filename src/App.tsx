@@ -50,7 +50,7 @@ export default function App() {
               size="sm"
               onClick={() => { setPage("statements"); setSelectedId(null); }}
               className={cn(
-                "gap-2",
+                "gap-2 cursor-pointer",
                 page === "statements" || page === "detail"
                   ? "bg-accent text-accent-foreground"
                   : "text-muted-foreground"
@@ -64,7 +64,7 @@ export default function App() {
               size="sm"
               onClick={() => setPage("audit")}
               className={cn(
-                "gap-2",
+                "gap-2 cursor-pointer",
                 page === "audit"
                   ? "bg-accent text-accent-foreground"
                   : "text-muted-foreground"

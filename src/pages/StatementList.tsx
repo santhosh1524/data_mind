@@ -91,11 +91,11 @@ export function StatementList({ onOpenDetail }: Props) {
           </p>
         </div>
         <div className="flex gap-2 shrink-0">
-          <Button variant="outline" size="sm" onClick={load} className="gap-1.5">
+          <Button variant="outline" size="sm" onClick={load} className="gap-1.5 cursor-pointer">
             <RefreshCw className="size-3.5" />
             Refresh
           </Button>
-          <Button size="sm" onClick={() => setUploadOpen(true)} className="gap-1.5">
+          <Button size="sm" onClick={() => setUploadOpen(true)} className="gap-1.5 cursor-pointer">
             <Upload className="size-3.5" />
             Upload Statement
           </Button>
@@ -143,7 +143,7 @@ export function StatementList({ onOpenDetail }: Props) {
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 text-muted-foreground"
+            className="h-8 text-muted-foreground cursor-pointer"
             onClick={() => { setTypeFilter("all"); setStatusFilter("all"); setSearch(""); }}
           >
             Clear filters

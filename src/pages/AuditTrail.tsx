@@ -83,7 +83,7 @@ export function AuditTrail({ onOpenDetail }: Props) {
             Full log of finance check runs, workflow transitions, and statement uploads.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={load} className="gap-1.5 shrink-0">
+        <Button variant="outline" size="sm" onClick={load} className="gap-1.5 shrink-0 cursor-pointer">
           <RefreshCw className="size-3.5" />
           Refresh
         </Button>
@@ -224,6 +224,7 @@ export function AuditTrail({ onOpenDetail }: Props) {
                         size="icon-xs"
                         onClick={() => onOpenDetail(ev.statement_id)}
                         title="View statement"
+                        className="cursor-pointer"
                       >
                         <ExternalLink className="size-3" />
                       </Button>

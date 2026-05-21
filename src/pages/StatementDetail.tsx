@@ -199,7 +199,7 @@ export function StatementDetail({ id, onBack }: Props) {
     <div className="space-y-6 max-w-5xl">
       {/* Breadcrumb / back */}
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={onBack} className="gap-1.5 -ml-2">
+        <Button variant="ghost" size="sm" onClick={onBack} className="gap-1.5 -ml-2 cursor-pointer">
           <ArrowLeft className="size-3.5" />
           Statements
         </Button>
@@ -244,7 +244,7 @@ export function StatementDetail({ id, onBack }: Props) {
             <Button
               onClick={runFinanceChecks}
               disabled={checkRunning}
-              className="gap-2"
+              className="gap-2 cursor-pointer"
               size="sm"
             >
               {checkRunning ? (
@@ -261,7 +261,7 @@ export function StatementDetail({ id, onBack }: Props) {
               size="sm"
               onClick={() => runWorkflowAction("send_to_review")}
               disabled={workflowLoading}
-              className="gap-2"
+              className="gap-2 cursor-pointer"
             >
               <Send className="size-3.5" />
               Send to Review
@@ -273,7 +273,7 @@ export function StatementDetail({ id, onBack }: Props) {
               size="sm"
               onClick={() => runWorkflowAction("approve")}
               disabled={workflowLoading}
-              className="gap-2"
+              className="gap-2 cursor-pointer"
             >
               <ThumbsUp className="size-3.5" />
               Approve
@@ -285,7 +285,7 @@ export function StatementDetail({ id, onBack }: Props) {
               size="sm"
               onClick={() => runWorkflowAction("reject")}
               disabled={workflowLoading}
-              className="gap-2 text-destructive hover:text-destructive"
+              className="gap-2 text-destructive hover:text-destructive cursor-pointer"
             >
               <XCircle className="size-3.5" />
               Reject
@@ -297,7 +297,7 @@ export function StatementDetail({ id, onBack }: Props) {
               size="sm"
               onClick={() => runWorkflowAction("reopen")}
               disabled={workflowLoading}
-              className="gap-2"
+              className="gap-2 cursor-pointer"
             >
               <RefreshCw className="size-3.5" />
               Reopen

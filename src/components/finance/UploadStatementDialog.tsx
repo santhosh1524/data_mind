@@ -150,6 +150,7 @@ export function UploadStatementDialog({ open, onClose, onCreated }: Props) {
             <Button
               size="xs"
               variant="outline"
+              className="cursor-pointer"
               onClick={() => {
                 setFilename("trial_balance_balanced.csv");
                 setFileContent(SAMPLE_BALANCED);
@@ -161,6 +162,7 @@ export function UploadStatementDialog({ open, onClose, onCreated }: Props) {
             <Button
               size="xs"
               variant="outline"
+              className="cursor-pointer"
               onClick={() => {
                 setFilename("trial_balance_unbalanced.csv");
                 setFileContent(SAMPLE_UNBALANCED);
@@ -282,10 +284,10 @@ export function UploadStatementDialog({ open, onClose, onCreated }: Props) {
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => { onClose(); resetForm(); }}>
+          <Button variant="outline" className="cursor-pointer" onClick={() => { onClose(); resetForm(); }}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={loading}>
+          <Button onClick={handleSubmit} disabled={loading} className="cursor-pointer">
             {loading ? "Uploading…" : "Upload Statement"}
           </Button>
         </DialogFooter>
