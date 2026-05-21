@@ -27,7 +27,7 @@ interface ValidationWarning {
   detail?: string;
 }
 
-function parseCsv(content: string): CsvRow[] {
+export function parseCsv(content: string): CsvRow[] {
   const lines = content.trim().split("\n");
   if (lines.length < 2) return [];
 
@@ -56,7 +56,7 @@ function parseCsv(content: string): CsvRow[] {
   return rows;
 }
 
-function runTrialBalanceValidation(rows: CsvRow[]): {
+export function runTrialBalanceValidation(rows: CsvRow[]): {
   passed: boolean;
   errors: ValidationError[];
   warnings: ValidationWarning[];
@@ -146,10 +146,9 @@ function runTrialBalanceValidation(rows: CsvRow[]): {
     });
   }
 
-  // Round to 4 decimal places for comparison
   const roundedDebit = Math.round(debitTotal * 10000) / 10000;
   const roundedCredit = Math.round(creditTotal * 10000) / 10000;
-  const difference = Math.abs(roundedDebit - roundedCredit);
+  const difference = Math.round(Math.abs(roundedDebit - roundedCredit) * 10000) / 10000;
 
   // Core trial balance check: debits must equal credits within $0.01
   if (difference > 0.01) {
@@ -184,191 +183,193 @@ function runTrialBalanceValidation(rows: CsvRow[]): {
   };
 }
 
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 200, headers: corsHeaders });
-  }
-
-  try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, supabaseKey);
-
-    // Extract statement ID from URL: /run-finance-checks or body
-    let statementId: string | null = null;
-    let triggeredBy = "system";
-    let idempotencyKey: string | null = null;
-
-    if (req.method === "POST") {
-      const body = await req.json().catch(() => ({}));
-      statementId = body.statement_id ?? null;
-      triggeredBy = body.triggered_by ?? "system";
-      idempotencyKey = body.idempotency_key ?? null;
+if (import.meta.main) {
+  Deno.serve(async (req: Request) => {
+    if (req.method === "OPTIONS") {
+      return new Response(null, { status: 200, headers: corsHeaders });
     }
 
-    if (!statementId) {
-      return new Response(
-        JSON.stringify({ error: "statement_id is required" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    try {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+      const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // Fetch statement
-    const { data: statement, error: stmtError } = await supabase
-      .from("statements")
-      .select("*")
-      .eq("id", statementId)
-      .maybeSingle();
+      // Extract statement ID from URL: /run-finance-checks or body
+      let statementId: string | null = null;
+      let triggeredBy = "system";
+      let idempotencyKey: string | null = null;
 
-    if (stmtError || !statement) {
-      return new Response(
-        JSON.stringify({ error: "Statement not found", detail: stmtError?.message }),
-        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+      if (req.method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        statementId = body.statement_id ?? null;
+        triggeredBy = body.triggered_by ?? "system";
+        idempotencyKey = body.idempotency_key ?? null;
+      }
 
-    // Idempotency guard: check if same check_run_id already exists
-    if (idempotencyKey) {
-      const { data: existing } = await supabase
-        .from("validation_results")
-        .select("id, validation_passed, summary, checked_at")
-        .eq("check_run_id", idempotencyKey)
-        .maybeSingle();
-
-      if (existing) {
+      if (!statementId) {
         return new Response(
-          JSON.stringify({
-            status: "duplicate",
-            message: "Finance check already run with this idempotency key.",
-            validation_passed: existing.validation_passed,
-            summary: existing.summary,
-            checked_at: existing.checked_at,
-          }),
-          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          JSON.stringify({ error: "statement_id is required" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-    }
 
-    // Validate file content exists
-    if (!statement.file_content) {
-      // Record audit event for missing file
-      await supabase.from("audit_events").insert({
-        statement_id: statementId,
-        event_type: "finance_check_run",
-        triggered_by: triggeredBy,
-        result: "error",
-        summary: "No file content available for validation.",
-        metadata: { statement_type: statement.statement_type },
-      });
+      // Fetch statement
+      const { data: statement, error: stmtError } = await supabase
+        .from("statements")
+        .select("*")
+        .eq("id", statementId)
+        .maybeSingle();
 
-      return new Response(
-        JSON.stringify({
-          error: "No file content available",
-          detail: "Statement has no file content to validate.",
-        }),
-        { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+      if (stmtError || !statement) {
+        return new Response(
+          JSON.stringify({ error: "Statement not found", detail: stmtError?.message }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
 
-    // Only full validation for trial_balance; other types get a basic pass
-    let validationResult;
+      // Idempotency guard: check if same check_run_id already exists
+      if (idempotencyKey) {
+        const { data: existing } = await supabase
+          .from("validation_results")
+          .select("id, validation_passed, summary, checked_at")
+          .eq("check_run_id", idempotencyKey)
+          .maybeSingle();
 
-    if (statement.statement_type === "trial_balance") {
-      const rows = parseCsv(statement.file_content);
-      validationResult = runTrialBalanceValidation(rows);
-    } else {
-      // Non-trial-balance types: pass with an info warning
-      validationResult = {
-        passed: true,
-        errors: [],
-        warnings: [{
-          code: "NON_TB_TYPE",
-          message: `Advanced balance validation not applicable for type: ${statement.statement_type}.`,
-          detail: "Only trial_balance statements undergo debit/credit balance checks.",
-        }],
-        debitTotal: 0,
-        creditTotal: 0,
-        difference: 0,
-        rowCount: 0,
-        summary: `Validation passed for ${statement.statement_type}. No balance check required.`,
-      };
-    }
+        if (existing) {
+          return new Response(
+            JSON.stringify({
+              status: "duplicate",
+              message: "Finance check already run with this idempotency key.",
+              validation_passed: existing.validation_passed,
+              summary: existing.summary,
+              checked_at: existing.checked_at,
+            }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+      }
 
-    const checkRunId = idempotencyKey ?? crypto.randomUUID();
+      // Validate file content exists
+      if (!statement.file_content) {
+        // Record audit event for missing file
+        await supabase.from("audit_events").insert({
+          statement_id: statementId,
+          event_type: "finance_check_run",
+          triggered_by: triggeredBy,
+          result: "error",
+          summary: "No file content available for validation.",
+          metadata: { statement_type: statement.statement_type },
+        });
 
-    // Persist validation result
-    const { data: savedResult, error: saveError } = await supabase
-      .from("validation_results")
-      .insert({
-        statement_id: statementId,
-        validation_passed: validationResult.passed,
-        validation_errors: validationResult.errors,
-        validation_warnings: validationResult.warnings,
-        debit_total: validationResult.debitTotal,
-        credit_total: validationResult.creditTotal,
-        difference: validationResult.difference,
-        row_count: validationResult.rowCount,
-        checked_by: triggeredBy,
-        check_run_id: checkRunId,
-        summary: validationResult.summary,
-      })
-      .select()
-      .single();
+        return new Response(
+          JSON.stringify({
+            error: "No file content available",
+            detail: "Statement has no file content to validate.",
+          }),
+          { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
 
-    if (saveError) {
-      console.error("Failed to save validation result:", saveError);
-    }
+      // Only validation for trial_balance; other types get a basic pass
+      let validationResult;
 
-    // Update statement status
-    const newStatus = validationResult.passed ? "checks_passed" : "checks_failed";
-    await supabase
-      .from("statements")
-      .update({ status: newStatus })
-      .eq("id", statementId);
+      if (statement.statement_type === "trial_balance") {
+        const rows = parseCsv(statement.file_content);
+        validationResult = runTrialBalanceValidation(rows);
+      } else {
+        // Non-trial-balance types: pass with an info warning
+        validationResult = {
+          passed: true,
+          errors: [],
+          warnings: [{
+            code: "NON_TB_TYPE",
+            message: `Advanced balance validation not applicable for type: ${statement.statement_type}.`,
+            detail: "Only trial_balance statements undergo debit/credit balance checks.",
+          }],
+          debitTotal: 0,
+          creditTotal: 0,
+          difference: 0,
+          rowCount: 0,
+          summary: `Validation passed for ${statement.statement_type}. No balance check required.`,
+        };
+      }
 
-    // Record audit event
-    await supabase.from("audit_events").insert({
-      statement_id: statementId,
-      event_type: "finance_check_run",
-      triggered_by: triggeredBy,
-      result: validationResult.passed ? "pass" : "fail",
-      summary: validationResult.summary,
-      metadata: {
-        statement_type: statement.statement_type,
-        debit_total: validationResult.debitTotal,
-        credit_total: validationResult.creditTotal,
-        difference: validationResult.difference,
-        error_count: validationResult.errors.length,
-        warning_count: validationResult.warnings.length,
-        check_run_id: checkRunId,
-      },
-    });
+      const checkRunId = idempotencyKey ?? crypto.randomUUID();
 
-    return new Response(
-      JSON.stringify({
-        status: validationResult.passed ? "passed" : "failed",
-        statement_id: statementId,
-        validation_result_id: savedResult?.id,
-        check_run_id: checkRunId,
-        summary: validationResult.summary,
-        validation_passed: validationResult.passed,
-        details: {
+      // Persist validation result
+      const { data: savedResult, error: saveError } = await supabase
+        .from("validation_results")
+        .insert({
+          statement_id: statementId,
+          validation_passed: validationResult.passed,
+          validation_errors: validationResult.errors,
+          validation_warnings: validationResult.warnings,
           debit_total: validationResult.debitTotal,
           credit_total: validationResult.creditTotal,
           difference: validationResult.difference,
           row_count: validationResult.rowCount,
+          checked_by: triggeredBy,
+          check_run_id: checkRunId,
+          summary: validationResult.summary,
+        })
+        .select()
+        .single();
+
+      if (saveError) {
+        console.error("Failed to save validation result:", saveError);
+      }
+
+      // Update statement status
+      const newStatus = validationResult.passed ? "checks_passed" : "checks_failed";
+      await supabase
+        .from("statements")
+        .update({ status: newStatus })
+        .eq("id", statementId);
+
+      // Record audit event
+      await supabase.from("audit_events").insert({
+        statement_id: statementId,
+        event_type: "finance_check_run",
+        triggered_by: triggeredBy,
+        result: validationResult.passed ? "pass" : "fail",
+        summary: validationResult.summary,
+        metadata: {
+          statement_type: statement.statement_type,
+          debit_total: validationResult.debitTotal,
+          credit_total: validationResult.creditTotal,
+          difference: validationResult.difference,
+          error_count: validationResult.errors.length,
+          warning_count: validationResult.warnings.length,
+          check_run_id: checkRunId,
         },
-        errors: validationResult.errors,
-        warnings: validationResult.warnings,
-        checked_at: new Date().toISOString(),
-      }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  } catch (err) {
-    console.error("Unexpected error:", err);
-    return new Response(
-      JSON.stringify({ error: "Internal server error", detail: String(err) }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  }
-});
+      });
+
+      return new Response(
+        JSON.stringify({
+          status: validationResult.passed ? "passed" : "failed",
+          statement_id: statementId,
+          validation_result_id: savedResult?.id,
+          check_run_id: checkRunId,
+          summary: validationResult.summary,
+          validation_passed: validationResult.passed,
+          details: {
+            debit_total: validationResult.debitTotal,
+            credit_total: validationResult.creditTotal,
+            difference: validationResult.difference,
+            row_count: validationResult.rowCount,
+          },
+          errors: validationResult.errors,
+          warnings: validationResult.warnings,
+          checked_at: new Date().toISOString(),
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    } catch (err) {
+      console.error("Unexpected error:", err);
+      return new Response(
+        JSON.stringify({ error: "Internal server error", detail: String(err) }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+  });
+}
