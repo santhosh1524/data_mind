@@ -429,7 +429,7 @@ export function StatementDetail({ id, onBack }: Props) {
             {activeCheck.errors.length > 0 && (
               <Collapsible open={errorsOpen} onOpenChange={setErrorsOpen}>
                 <CollapsibleTrigger asChild>
-                  <button className="flex w-full items-center justify-between text-sm font-medium text-destructive hover:opacity-80 transition-opacity">
+                  <button className="flex w-full items-center justify-between text-sm font-medium text-destructive cursor-pointer hover:opacity-80 transition-opacity">
                     <span className="flex items-center gap-2">
                       <XCircle className="size-3.5" />
                       {activeCheck.errors.length} Error{activeCheck.errors.length !== 1 ? "s" : ""}
@@ -462,7 +462,7 @@ export function StatementDetail({ id, onBack }: Props) {
             {activeCheck.warnings.length > 0 && (
               <Collapsible open={warningsOpen} onOpenChange={setWarningsOpen}>
                 <CollapsibleTrigger asChild>
-                  <button className="flex w-full items-center justify-between text-sm font-medium text-amber-600 dark:text-amber-400 hover:opacity-80 transition-opacity">
+                  <button className="flex w-full items-center justify-between text-sm font-medium text-amber-600 dark:text-amber-400 cursor-pointer hover:opacity-80 transition-opacity">
                     <span className="flex items-center gap-2">
                       <AlertTriangle className="size-3.5" />
                       {activeCheck.warnings.length} Warning{activeCheck.warnings.length !== 1 ? "s" : ""}

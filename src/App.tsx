@@ -30,12 +30,16 @@ export default function App() {
       {/* Top nav */}
       <header className="border-b bg-card sticky top-0 z-40">
         <div className="max-w-screen-xl mx-auto px-4 h-14 flex items-center gap-4">
-          <div className="flex items-center gap-2 mr-4">
+          <div 
+            className="flex items-center gap-2 mr-4 cursor-pointer select-none hover:opacity-85 transition-opacity"
+            onClick={backToList}
+            title="DataMind Home"
+          >
             <div className="size-7 rounded-md bg-primary flex items-center justify-center">
               <BarChart3 className="size-4 text-primary-foreground" />
             </div>
             <span className="font-semibold text-sm tracking-tight">DataMind</span>
-            <Badge variant="secondary" className="text-xs hidden sm:inline-flex">Finance</Badge>
+            <Badge variant="secondary" className="text-xs hidden sm:inline-flex cursor-pointer">Finance</Badge>
           </div>
 
           <Separator orientation="vertical" className="h-5" />
