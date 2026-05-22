@@ -5,6 +5,7 @@ import { defineConfig } from "vite"
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: "/data_mind/",
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
